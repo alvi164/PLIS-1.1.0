@@ -20,13 +20,22 @@ final class EmbeddedTeacherServer implements AutoCloseable {
         properties.put("server.address", "0.0.0.0");
         properties.put("server.port", "0");
         properties.put("spring.datasource.url", storage.databaseUrl());
-        properties.put("spring.datasource.username", "sa");
-        properties.put("spring.datasource.password", "");
+        // Embedded H2 defaults keep the one-click classroom flow working.
+        // Operators can override via environment variables; note an existing
+        // database file keeps the credentials it was created with, so set
+        // these before first run (see SECURITY.md).
+        properties.put("spring.datasource.username",
+                System.getenv().getOrDefault("PLIS_DATABASE_USERNAME", "sa"));
+        properties.put("spring.datasource.password",
+                System.getenv().getOrDefault("PLIS_DATABASE_PASSWORD", ""));
         properties.put("plis.security.jwt-secret", storage.jwtSecret());
         properties.put("plis.security.token-lifetime", "P7D");
         properties.put("spring.main.headless", "false");
         properties.put("logging.file.name", storage.logFile());
-        properties.put("spring.jpa.hibernate.ddl-auto", "update");
+        // "update" keeps embedded upgrades working; set PLIS_DDL_AUTO=validate
+        // once the schema is managed/backed up externally (see SECURITY.md).
+        properties.put("spring.jpa.hibernate.ddl-auto",
+                System.getenv().getOrDefault("PLIS_DDL_AUTO", "update"));
         context = new SpringApplicationBuilder(PlisServerApplication.class)
                 .headless(false)
                 .registerShutdownHook(false)
