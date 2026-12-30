@@ -14,8 +14,8 @@ Run `PLIS-1.1.0.exe` on every teacher and student computer. It includes its own 
 On the teacher computer:
 
 1. Open PLIS and select **Host as Teacher**.
-2. On first use, create the owner teacher ID. The suggested initial password is `12345`; change it after signing in.
-3. Open **Accounts & access** and create each student ID. A new student initially uses password `12345` and can change it later.
+2. On first use, create the owner teacher ID. Type a unique password if you can. The form pre-fills the shared initial password `12345` for convenience only: **if you accept it, change it immediately after signing in** (PLIS flags the account and warns you until you do). Anyone who knows this public default could otherwise try to sign in as the teacher.
+3. Open **Accounts & access** and create each student ID, ideally with a unique initial password per student. If you leave the default, the student starts with the shared initial password `12345` and **must change it at first sign-in**; PLIS opens their client on the account tab with a change-now prompt and flags the account until they do.
 4. Approve each student's computer when its access request appears.
 5. Create a LabLink class, choose the allowed students, set the maximum participant count, and select **Ethernet or Wi-Fi**, **Ethernet only**, or **Wi-Fi only**.
 
@@ -44,9 +44,52 @@ Only the teacher owner can:
 - review visible browser and native AI application open/close telemetry recorded during an active class;
 - change the teacher password.
 
-Bulk account rows accept comma-separated values or columns pasted directly from a spreadsheet in this order: `login ID, full name, student number, program, semester, password`. Semester defaults to `1` and password defaults to `12345` when omitted.
+Bulk account rows accept comma-separated values or columns pasted directly from a spreadsheet in this order: `login ID, full name, student number, program, semester, password`. Semester defaults to `1`. Password defaults to the shared initial password `12345` when omitted, which is public knowledge, so prefer a unique password per row; either way the student is flagged to change it at first sign-in.
 
 Passwords are stored as BCrypt hashes. Student access tokens are bound to an approved installation identity, and terminating a device immediately invalidates its active access. The teacher's database, signing secret, logs, and settings are stored under `%LOCALAPPDATA%\PLIS`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Teacher["Teacher computer (Windows desktop app)"]
+        TUI["Teacher client (JavaFX)"]
+        SRV["Embedded Spring Boot server<br/>REST API + WebSocket realtime"]
+        DB[("H2 database<br/>%LOCALAPPDATA%/PLIS")]
+        TUI -->|"http://127.0.0.1 (dynamic port)"| SRV
+        SRV --> DB
+    end
+    subgraph Student["Student computers"]
+        SUI["Student client (JavaFX)"]
+    end
+    SUI -->|"UDP multicast discovery :45454"| SRV
+    SUI -->|"HTTP + WebSocket on classroom LAN<br/>(plain http/ws by default; see Security)"| SRV
+```
+
+Maven modules: `shared` (DTOs and API client), `server` (Spring Boot API,
+JWT auth, device approval), `teacher-client`, `student-client`, and
+`desktop-app` (launcher plus the embedded teacher server). A standalone
+server deployment can instead run `server` behind a TLS reverse proxy and
+point clients at it with `PLIS_SERVER_URL`.
+
+## Security
+
+Read [`SECURITY.md`](SECURITY.md) before classroom use. In short:
+
+- PLIS is built for a **private classroom LAN**. The embedded server uses
+  plain HTTP/WebSocket, so never expose it to the internet or an open
+  network; for managed deployments, put the standalone server behind an
+  HTTPS reverse proxy.
+- The shared initial password `12345` is public. Accounts still using a
+  teacher-issued initial password are flagged (`mustChangePassword` in the
+  login response), warned in the client, and logged on the server until the
+  password is changed.
+- The embedded H2 database defaults to user `sa` with an empty password
+  under `%LOCALAPPDATA%\PLIS`; protect that folder and the teacher OS
+  account, and see `SECURITY.md` for `PLIS_DATABASE_*` / `PLIS_DDL_AUTO`
+  hardening options.
+- Decide student-data consent, retention, and deletion with your institution
+  before recording classroom activity.
 
 ## Monitoring and privacy boundary
 
