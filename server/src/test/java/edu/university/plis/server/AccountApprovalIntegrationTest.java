@@ -11,6 +11,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
@@ -31,7 +33,10 @@ class AccountApprovalIntegrationTest {
                                 "owner", "Owner Teacher", "12345"))))
                 .andExpect(status().isOk());
 
-        String teacherToken = login(new LoginRequest("owner", "12345"), 200).get("accessToken").asText();
+        JsonNode teacherLogin = login(new LoginRequest("owner", "12345"), 200);
+        assertTrue(teacherLogin.get("mustChangePassword").asBoolean(),
+                "teacher using the shared initial password must be flagged to change it");
+        String teacherToken = teacherLogin.get("accessToken").asText();
         mvc.perform(post("/api/teacher/accounts")
                         .header("Authorization", bearer(teacherToken))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -51,10 +56,24 @@ class AccountApprovalIntegrationTest {
                         .content(json.writeValueAsBytes(new ConnectionDecisionRequest(true))))
                 .andExpect(status().isOk());
 
-        String studentToken = login(new LoginRequest(
-                "student12", "12345", "device-12", "Lab PC 12"), 200).get("accessToken").asText();
+        JsonNode studentLogin = login(new LoginRequest(
+                "student12", "12345", "device-12", "Lab PC 12"), 200);
+        assertTrue(studentLogin.get("mustChangePassword").asBoolean(),
+                "student on a teacher-issued initial password must be flagged to change it");
+        String studentToken = studentLogin.get("accessToken").asText();
         mvc.perform(post("/api/account/heartbeat").header("Authorization", bearer(studentToken)))
                 .andExpect(status().isNoContent());
+
+        mvc.perform(put("/api/account/password")
+                        .header("Authorization", bearer(studentToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(
+                                new PasswordChangeRequest("12345", "student12-own-pass"))))
+                .andExpect(status().isNoContent());
+        JsonNode relogin = login(new LoginRequest(
+                "student12", "student12-own-pass", "device-12", "Lab PC 12"), 200);
+        assertFalse(relogin.get("mustChangePassword").asBoolean(),
+                "flag must clear after the student sets their own password");
 
         mvc.perform(put("/api/teacher/connections/{id}", connectionId)
                         .header("Authorization", bearer(teacherToken))
