@@ -45,6 +45,12 @@ public final class StudentDashboard implements AutoCloseable {
         exam.setClosable(false);
         account.setClosable(false);
         TabPane tabs = new TabPane(lab, exam, account);
+        if (login.mustChangePassword()) {
+            // Land on the account tab: the teacher-issued initial password
+            // must be replaced before anything else.
+            tabs.getSelectionModel().select(account);
+            privacy.setText("Change your initial password in My account now");
+        }
         root.setTop(header);
         root.setCenter(tabs);
     }

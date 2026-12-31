@@ -57,8 +57,11 @@ public class SetupService {
         String username = username(request == null ? null : request.username());
         String displayName = required(request.displayName(), "Teacher name", 120);
         String password = password(request.password());
+        // If the owner accepts the pre-filled shared initial password, force a
+        // change at first sign-in instead of leaving a known password in place.
+        boolean usesSharedInitial = StudentAccountService.DEFAULT_STUDENT_PASSWORD.equals(password);
         AppUser user = userRepository.save(new AppUser(username, passwordEncoder.encode(password),
-                RoleName.ROLE_TEACHER, displayName));
+                RoleName.ROLE_TEACHER, displayName, usesSharedInitial));
         teacherRepository.save(new TeacherProfile(user, null));
         auditService.record(username, RoleName.ROLE_TEACHER, "INITIAL_TEACHER_CREATED",
                 "First-run owner account created", null);

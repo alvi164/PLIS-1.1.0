@@ -47,6 +47,10 @@ public final class TeacherDashboard {
         adminTab.setClosable(false);
         tabs.getTabs().addAll(labTab, examTab, adminTab);
 
+        if (login.mustChangePassword()) {
+            feedback.setText("You signed in with the shared initial password. "
+                    + "Change it now in Accounts & access > My password.");
+        }
         feedback.setPadding(new Insets(4, 16, 8, 16));
         feedback.getStyleClass().add("error-label");
         root.setTop(header);

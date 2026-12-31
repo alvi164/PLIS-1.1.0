@@ -12,6 +12,7 @@ public record LoginResponse(
         Long profileId,
         String username,
         String displayName,
-        RoleName role
+        RoleName role,
+        boolean mustChangePassword
 ) {
 }

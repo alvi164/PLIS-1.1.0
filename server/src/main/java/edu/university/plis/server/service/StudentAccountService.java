@@ -71,8 +71,10 @@ public class StudentAccountService {
         if (semester != null && (semester < 1 || semester > 20)) {
             throw new InvalidRequestException("Semester must be between 1 and 20");
         }
+        // Teacher-issued initial passwords (including the shared default) are
+        // temporary: the student must replace it at first sign-in.
         AppUser user = userRepository.save(new AppUser(username, passwordEncoder.encode(password),
-                RoleName.ROLE_STUDENT, displayName));
+                RoleName.ROLE_STUDENT, displayName, true));
         StudentProfile student = studentRepository.save(
                 new StudentProfile(user, studentNumber, program, semester));
         auditService.record(teacherUsername, RoleName.ROLE_TEACHER, "STUDENT_ACCOUNT_CREATED",
@@ -115,6 +117,7 @@ public class StudentAccountService {
         StudentProfile student = requireStudent(studentId);
         String password = SetupService.password(request == null ? null : request.newPassword());
         student.getUser().updatePasswordHash(passwordEncoder.encode(password));
+        student.getUser().setMustChangePassword(true);
         connectionService.terminateStudent(studentId, teacherUsername);
         auditService.record(teacherUsername, RoleName.ROLE_TEACHER, "STUDENT_PASSWORD_RESET",
                 student.getUser().getUsername(), null);
@@ -146,7 +149,12 @@ public class StudentAccountService {
             throw new InvalidRequestException("Current password is incorrect");
         }
         String newPassword = SetupService.password(request.newPassword());
+        if (DEFAULT_STUDENT_PASSWORD.equals(newPassword)) {
+            throw new InvalidRequestException(
+                    "Choose a password other than the shared initial password");
+        }
         user.updatePasswordHash(passwordEncoder.encode(newPassword));
+        user.setMustChangePassword(false);
         auditService.record(username, user.getRole(), "PASSWORD_CHANGED", "Self-service password change", null);
     }
 
