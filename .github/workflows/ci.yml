@@ -19,7 +19,7 @@ jobs:
           java-version: '17'
           cache: maven
       - name: Build and test
-        run: ./mvnw -B -ntp verify
+        run: sh ./mvnw -B -ntp verify
       - name: Upload surefire reports on failure
         if: failure()
         uses: actions/upload-artifact@v4
